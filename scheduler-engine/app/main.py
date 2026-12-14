@@ -12,12 +12,18 @@ from .models import (
 from .solver import solve_timetable
 from .validator import validate_schedule
 from .reallocator import recommend_reallocations
+from .agent_graph import (
+    AgentExecuteRequest,
+    AgentExecuteResponse,
+    run_agent_workflow,
+    get_agent_capabilities,
+)
 from benchmarks.run_benchmark import run_full_benchmark
 
 app = FastAPI(
-    title="AI University Course Scheduling & Dynamic Resource Allocation Engine",
-    version="2.0.0",
-    description="OR-Tools CP-SAT Optimization, Dynamic Reallocation (<10s), Elective Groups & Multi-Department Benchmarking",
+    title="AI University Course Scheduling, Dynamic Reallocation & Agentic AI Engine",
+    version="3.0.0",
+    description="OR-Tools CP-SAT Optimization, Dynamic Reallocation (<10s), LangGraph Agentic Orchestration with HITL Guardrails & Multi-Department Benchmarking",
 )
 
 
@@ -28,7 +34,7 @@ class ValidatePayload(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "UP", "engine": "Google OR-Tools CP-SAT v2"}
+    return {"status": "UP", "engine": "Google OR-Tools CP-SAT + LangGraph Agentic AI v3"}
 
 
 @app.post("/api/v1/schedule", response_model=ScheduleResponse)
@@ -49,6 +55,16 @@ def validate_existing(payload: ValidatePayload):
 @app.post("/api/v1/reallocate", response_model=ReallocationResponse)
 def dynamic_reallocate(payload: ReallocationRequest):
     return recommend_reallocations(payload)
+
+
+@app.get("/api/v1/agent/capabilities")
+def agent_capabilities():
+    return get_agent_capabilities()
+
+
+@app.post("/api/v1/agent/execute", response_model=AgentExecuteResponse)
+def execute_agent(payload: AgentExecuteRequest):
+    return run_agent_workflow(payload)
 
 
 @app.get("/api/v1/benchmark")

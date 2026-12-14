@@ -14,6 +14,9 @@ A constraint-based university course scheduling and dynamic resource allocation 
    - Recommends ranked substitute faculty, alternate rooms, or zero-disruption slot moves in **< 1 ms** and applies changes atomically with zero conflicts.
 4. **Multi-Department Benchmark Suite (60 Courses · 32 Rooms · 5 Departments)**:
    - Compares a static baseline scheduler vs. the OR-Tools CP-SAT optimizer (`scheduler-engine/benchmarks/run_benchmark.py` and in-app Analytics dashboard).
+5. **Agentic AI Command Center (LangGraph `StateGraph` + Safety Guardrails + Human-in-the-Loop)**:
+   - Autonomous multi-step workflows (`DISRUPTION_RECOVERY`, `OPTIMIZE_AND_AUDIT`, `UTILIZATION_REPORT`, `PUBLISH_CHECK`) calling 6 integrated scheduling & verification tools (`scheduler-engine/app/agent_graph.py`).
+   - Enforces 5 guardrails (`GR-01` prompt-injection filter, `GR-02` RBAC, `GR-03` step budget, `GR-04` zero-conflict invariant, `GR-05` mandatory HITL approval gate) with immutable PostgreSQL audit logging (`V5__agent_audit_logs.sql`). Full documentation in [docs/agentic_ai_architecture.md](docs/agentic_ai_architecture.md).
 
 | Benchmark Metric (60 Courses · 32 Rooms · 5 Depts) | Baseline Static | AI OR-Tools CP-SAT | Target |
 |---|---|---|---|

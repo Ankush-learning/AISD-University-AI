@@ -4,11 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard, Building2, Users, BookOpen, Layers, DoorOpen,
   Clock, Sliders, Cpu, CalendarDays, AlertTriangle, BarChart3,
-  LogOut, GraduationCap, UserCheck, Zap
+  LogOut, GraduationCap, UserCheck, Zap, Bot
 } from 'lucide-react';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, roles: ['ADMIN', 'HOD', 'FACULTY', 'STUDENT'] },
+  { to: '/agent', label: 'AI Agent Center', icon: Bot, roles: ['ADMIN', 'HOD'] },
   { to: '/departments', label: 'Departments', icon: Building2, roles: ['ADMIN'] },
   { to: '/faculty', label: 'Faculty', icon: Users, roles: ['ADMIN', 'HOD'] },
   { to: '/courses', label: 'Courses & Electives', icon: BookOpen, roles: ['ADMIN'] },

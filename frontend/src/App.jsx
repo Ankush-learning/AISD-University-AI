@@ -13,6 +13,7 @@ import AvailabilityPage from './pages/AvailabilityPage';
 import ConstraintsPage from './pages/ConstraintsPage';
 import GeneratePage from './pages/GeneratePage';
 import ReallocationPage from './pages/ReallocationPage';
+import AgentCopilotPage from './pages/AgentCopilotPage';
 import TimetableViewerPage from './pages/TimetableViewerPage';
 import ConflictsPage from './pages/ConflictsPage';
 import FacultyTimetablePage from './pages/FacultyTimetablePage';
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/constraints" element={<PrivateRoute><ConstraintsPage /></PrivateRoute>} />
           <Route path="/generate" element={<PrivateRoute><GeneratePage /></PrivateRoute>} />
           <Route path="/reallocate" element={<PrivateRoute><ReallocationPage /></PrivateRoute>} />
+          <Route path="/agent" element={<PrivateRoute><AgentCopilotPage /></PrivateRoute>} />
           <Route path="/timetables" element={<PrivateRoute><TimetableViewerPage /></PrivateRoute>} />
           <Route path="/conflicts" element={<PrivateRoute><ConflictsPage /></PrivateRoute>} />
           <Route path="/faculty-timetable" element={<PrivateRoute><FacultyTimetablePage /></PrivateRoute>} />
