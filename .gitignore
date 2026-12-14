@@ -1,0 +1,33 @@
+# Java / Maven / IntelliJ
+target/
+timetable-system/target/
+out/
+.idea/
+*.iml
+*.class
+*.jar
+!timetable-system/.mvn/wrapper/maven-wrapper.jar
+
+# Python / Virtualenv / Pytest
+.venv/
+venv/
+scheduler-engine/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / React / Vite
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Secrets & Local Overrides
+.env
+.env.*
+**/application-local.yaml
+**/application-local.properties
+
+# OS / Misc
+.DS_Store
+Thumbs.db
+*.log

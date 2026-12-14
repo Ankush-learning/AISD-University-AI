@@ -1,0 +1,42 @@
+{
+  "dataset_summary": {
+    "departments": 5,
+    "courses": 60,
+    "rooms": 32,
+    "faculty": 40,
+    "sections": 12,
+    "elective_groups": 4
+  },
+  "baseline_static": {
+    "conflict_count": 0,
+    "active_rooms_used": 31,
+    "active_room_utilization_pct": 13.88,
+    "faculty_preference_satisfaction_pct": 67.61,
+    "avg_seat_fill_pct": 69.01,
+    "solve_time_seconds": 0.004
+  },
+  "ai_ortools_cpsat": {
+    "solver_status": "FEASIBLE",
+    "conflict_count": 0,
+    "active_rooms_used": 10,
+    "active_room_utilization_pct": 43.03,
+    "faculty_preference_satisfaction_pct": 97.18,
+    "avg_seat_fill_pct": 90.34,
+    "solve_time_seconds": 27.199,
+    "objective_score": 1625.0
+  },
+  "improvements_and_targets": {
+    "classroom_utilization_improvement_pct": 210.01,
+    "rooms_freed": 21,
+    "target_zero_conflicts_met": true,
+    "target_20pct_utilization_gain_met": true,
+    "target_85pct_faculty_pref_met": true
+  },
+  "dynamic_reallocation_benchmark": {
+    "faculty_leave_response_ms": 0.5,
+    "faculty_leave_candidates_found": 5,
+    "room_outage_response_ms": 0.32,
+    "room_outage_candidates_found": 5,
+    "target_under_10s_sla_met": true
+  }
+}
