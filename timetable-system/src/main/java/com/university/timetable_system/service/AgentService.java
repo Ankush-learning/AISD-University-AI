@@ -40,6 +40,9 @@ public class AgentService {
     @Value("${app.scheduler.base-url}")
     private String schedulerBaseUrl;
 
+    @Value("${app.agent.approval-ttl-minutes:1440}")
+    private long approvalTtlMinutes = 1440L;
+
     @SuppressWarnings("unchecked")
     public Map<String, Object> getCapabilities() {
         String url = schedulerBaseUrl + "/api/v1/agent/capabilities";
@@ -181,6 +184,13 @@ public class AgentService {
         }
 
         departmentAccessGuard.assertCanAccessDepartment(actor, resolveRunDepartmentId(log, payload));
+
+        if (approvalTtlMinutes > 0 && log.getCreatedAt() != null
+                && log.getCreatedAt().plusMinutes(approvalTtlMinutes).isBefore(LocalDateTime.now())) {
+            String expiredMsg = "Agent approval request expired after " + approvalTtlMinutes
+                    + " minutes; re-run the workflow against current live data.";
+            throw rejectAsStale(log, actorEmail, expiredMsg, List.of(expiredMsg));
+        }
 
         Object executionResult;
         switch (String.valueOf(log.getProposedActionType())) {

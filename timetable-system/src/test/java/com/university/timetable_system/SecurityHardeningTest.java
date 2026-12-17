@@ -315,4 +315,26 @@ class SecurityHardeningTest {
         assertTrue(body.contains("ok"));
         server.verify();
     }
+
+    @Test
+    void expiredAgentProposalIsRejectedAsStale() {
+        Role adminRole = Role.builder().id(1L).name("ADMIN").build();
+        User admin = User.builder().id(1L).email("admin@university.edu").role(adminRole).build();
+        AgentAuditLog expiredRun = AgentAuditLog.builder()
+                .runId("AGT-EXP1")
+                .workflowType("DISRUPTION_RECOVERY")
+                .status("AWAITING_HUMAN_APPROVAL")
+                .departmentId(1L)
+                .proposedActionType("PUBLISH_TIMETABLE")
+                .proposedActionPayload("{\"timetableId\":1,\"departmentId\":1}")
+                .createdAt(java.time.LocalDateTime.now().minusHours(48))
+                .build();
+
+        when(auditLogRepository.findByRunId("AGT-EXP1")).thenReturn(Optional.of(expiredRun));
+        when(userRepository.findByEmail("admin@university.edu")).thenReturn(Optional.of(admin));
+
+        assertThrows(com.university.timetable_system.exception.StaleApprovalException.class,
+                () -> agentService.approveRun("AGT-EXP1", "late approval", "admin@university.edu"));
+        assertEquals("REJECTED_STALE", expiredRun.getStatus());
+    }
 }
