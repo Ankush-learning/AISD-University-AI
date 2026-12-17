@@ -30,7 +30,16 @@ def validate_schedule(
             offering_to_group[o.id] = o.elective_group_id
 
     faculty_slot_map: Dict[Tuple[int, int], int] = {}
+    faculty_weekly_hours: Dict[int, int] = defaultdict(int)
     room_slot_map: Dict[Tuple[int, int], int] = {}
+    ext_fac_slots: Dict[Tuple[int, int], str] = {}
+    ext_room_slots: Dict[Tuple[int, int], str] = {}
+    ext_fac_hours: Dict[int, int] = defaultdict(int)
+    for b in request.external_bookings:
+        tt_label = b.timetable_name or f"Timetable #{b.timetable_id}"
+        ext_fac_slots[(b.faculty_id, b.time_slot_id)] = tt_label
+        ext_room_slots[(b.room_id, b.time_slot_id)] = tt_label
+        ext_fac_hours[b.faculty_id] += 1
     # For section slots, store list of (offering_id, group_id_or_None)
     section_slot_entries: Dict[Tuple[int, int], List[Tuple[int, int | None]]] = defaultdict(list)
     offering_session_counts: Dict[int, int] = {o.id: 0 for o in request.course_offerings}
@@ -135,8 +144,19 @@ def validate_schedule(
                     course_offering_id=offering.id,
                 ))
 
-            # 1. Faculty overlap
+            # 1. Faculty overlap & weekly hour count (including other published timetables)
+            faculty_weekly_hours[entry.faculty_id] += 1
             fkey = (entry.faculty_id, sid)
+            if fkey in ext_fac_slots:
+                conflicts.append(ConflictDetail(
+                    conflict_type="EXTERNAL_FACULTY_OVERLAP",
+                    message=(
+                        f"Faculty {fac.name if fac else entry.faculty_id} is already booked at slot {sid} "
+                        f"in published timetable '{ext_fac_slots[fkey]}'"
+                    ),
+                    time_slot_id=sid,
+                    course_offering_id=offering.id,
+                ))
             if fkey in faculty_slot_map:
                 conflicts.append(ConflictDetail(
                     conflict_type="FACULTY_OVERLAP",
@@ -147,8 +167,18 @@ def validate_schedule(
             else:
                 faculty_slot_map[fkey] = offering.id
 
-            # 2. Room overlap
+            # 2. Room overlap (including other published timetables)
             rkey = (entry.room_id, sid)
+            if rkey in ext_room_slots:
+                conflicts.append(ConflictDetail(
+                    conflict_type="EXTERNAL_ROOM_OVERLAP",
+                    message=(
+                        f"Room {room.room_number if room else entry.room_id} is already booked at slot {sid} "
+                        f"in published timetable '{ext_room_slots[rkey]}'"
+                    ),
+                    time_slot_id=sid,
+                    course_offering_id=offering.id,
+                ))
             if rkey in room_slot_map:
                 conflicts.append(ConflictDetail(
                     conflict_type="ROOM_OVERLAP",
@@ -198,6 +228,17 @@ def validate_schedule(
                 conflict_type="SESSION_COUNT_MISMATCH",
                 message=f"Offering {o.course_code} requires {o.sessions_per_week} sessions/week, scheduled {actual}",
                 course_offering_id=o.id,
+            ))
+
+    # 12. Faculty max_weekly_hours hard limit (including external published semester hours)
+    for fid, hrs in faculty_weekly_hours.items():
+        fac = faculty_by_id.get(fid)
+        total_hrs = hrs + ext_fac_hours.get(fid, 0)
+        if fac and total_hrs > fac.max_weekly_hours:
+            ext_note = f" (+{ext_fac_hours[fid]}h in other published timetables)" if ext_fac_hours.get(fid, 0) > 0 else ""
+            conflicts.append(ConflictDetail(
+                conflict_type="FACULTY_MAX_WEEKLY_HOURS",
+                message=f"Faculty {fac.name} scheduled for {hrs}h{ext_note} = {total_hrs}h/week, exceeding max_weekly_hours ({fac.max_weekly_hours})",
             ))
 
     return conflicts

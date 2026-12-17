@@ -1,0 +1,16 @@
+# Copy this file to `application-local.yaml` in the same folder for local development.
+# `application-local.yaml` is git-ignored — never commit real credentials or secrets.
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/timetable_db
+    username: postgres
+    password: <YOUR_POSTGRES_PASSWORD>
+
+app:
+  jwt:
+    # Required: supply a random string of at least 32 UTF-8 bytes (or set JWT_SECRET env var)
+    secret: <REPLACE_WITH_AT_LEAST_32_CHAR_RANDOM_JWT_SECRET>
+  scheduler:
+    # Required: shared secret matching SCHEDULER_INTERNAL_TOKEN in scheduler-engine/.env
+    internal-token: <REPLACE_WITH_SAME_SCHEDULER_INTERNAL_TOKEN>

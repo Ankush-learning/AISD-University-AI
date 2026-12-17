@@ -6,7 +6,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/timetable_db}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
+    password: ${DB_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: validate
@@ -24,9 +24,12 @@ server:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:UniversityTimetableSuperSecretKeyForHS256Signing2026!}
+    secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   scheduler:
     base-url: ${SCHEDULER_BASE_URL:http://localhost:8001}
+    connect-timeout-ms: ${SCHEDULER_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${SCHEDULER_READ_TIMEOUT_MS:60000}
+    internal-token: ${SCHEDULER_INTERNAL_TOKEN}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:3000}

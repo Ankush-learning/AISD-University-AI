@@ -5,7 +5,9 @@ import com.university.timetable_system.exception.ResourceNotFoundException;
 import com.university.timetable_system.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -73,12 +75,16 @@ public class FacultyController {
     }
 
     @PutMapping("/{id}/availability")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
     @Transactional
     public List<FacultyAvailability> updateAvailability(
             @PathVariable Long id,
-            @RequestBody List<Map<String, Object>> items) {
+            @RequestBody List<Map<String, Object>> items,
+            Authentication auth) {
         Faculty fac = facultyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Faculty not found"));
+        assertAdminOrOwner(fac, auth);
+
         availabilityRepository.deleteByFaculty_Id(id);
         availabilityRepository.flush();
 
@@ -102,12 +108,16 @@ public class FacultyController {
     }
 
     @PutMapping("/{id}/preferences")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FACULTY')")
     @Transactional
     public List<FacultyPreference> updatePreferences(
             @PathVariable Long id,
-            @RequestBody List<Map<String, Object>> items) {
+            @RequestBody List<Map<String, Object>> items,
+            Authentication auth) {
         Faculty fac = facultyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Faculty not found"));
+        assertAdminOrOwner(fac, auth);
+
         preferenceRepository.deleteByFaculty_Id(id);
         preferenceRepository.flush();
 
@@ -123,5 +133,20 @@ public class FacultyController {
                     .build()));
         }
         return saved;
+    }
+
+    private void assertAdminOrOwner(Faculty fac, Authentication auth) {
+        if (auth == null) {
+            throw new AccessDeniedException("Authentication is required.");
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (isAdmin) {
+            return;
+        }
+        String ownerEmail = fac.getUser() != null ? fac.getUser().getEmail() : null;
+        if (ownerEmail == null || !ownerEmail.equalsIgnoreCase(auth.getName())) {
+            throw new AccessDeniedException("Only the faculty member or an ADMIN may edit availability or preferences.");
+        }
     }
 }

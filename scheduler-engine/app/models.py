@@ -73,6 +73,14 @@ class ConstraintWeightInput(BaseModel):
     is_enabled: bool = True
 
 
+class ExternalBookingInput(BaseModel):
+    timetable_id: int
+    timetable_name: str = ""
+    faculty_id: int
+    room_id: int
+    time_slot_id: int
+
+
 class ScheduleRequest(BaseModel):
     department_id: int
     semester_id: int
@@ -84,6 +92,7 @@ class ScheduleRequest(BaseModel):
     course_offerings: List[CourseOfferingInput]
     elective_groups: List[ElectiveGroupInput] = Field(default_factory=list)
     constraints: List[ConstraintWeightInput] = Field(default_factory=list)
+    external_bookings: List[ExternalBookingInput] = Field(default_factory=list)
 
 
 class ScheduledEntryOutput(BaseModel):
@@ -166,6 +175,36 @@ class AffectedEntryReallocation(BaseModel):
     candidates: List[ReallocationCandidate] = Field(default_factory=list)
 
 
+class PlannedReplacement(BaseModel):
+    entry_id: Optional[int] = None
+    course_offering_id: int
+    course_code: str
+    section_name: str
+    current_slot_label: str
+    expected_faculty_id: int
+    expected_room_id: int
+    expected_start_slot_id: int
+    expected_occupied_slot_ids: List[int] = Field(default_factory=list)
+    strategy: str
+    score: float
+    substitute_faculty_id: Optional[int] = None
+    substitute_faculty_name: Optional[str] = None
+    alternate_room_id: Optional[int] = None
+    alternate_room_number: Optional[str] = None
+    new_start_slot_id: Optional[int] = None
+    new_occupied_slot_ids: List[int] = Field(default_factory=list)
+    explanation: str
+
+
+class UnresolvedEntry(BaseModel):
+    entry_id: Optional[int] = None
+    course_offering_id: int
+    course_code: str
+    section_name: str
+    current_slot_label: str
+    reason: str
+
+
 class ReallocationResponse(BaseModel):
     disruption_type: str
     response_time_ms: float
@@ -173,3 +212,5 @@ class ReallocationResponse(BaseModel):
     affected_count: int
     fully_resolvable: bool
     recommendations: List[AffectedEntryReallocation] = Field(default_factory=list)
+    planned_replacements: List[PlannedReplacement] = Field(default_factory=list)
+    unresolved_entries: List[UnresolvedEntry] = Field(default_factory=list)

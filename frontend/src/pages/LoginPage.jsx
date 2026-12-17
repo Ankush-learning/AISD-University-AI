@@ -104,19 +104,6 @@ export default function LoginPage() {
           {mode === 'register' && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Role</label>
-                <select
-                  value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
-                >
-                  <option value="STUDENT">Student</option>
-                  <option value="FACULTY">Faculty</option>
-                  <option value="HOD">HOD</option>
-                  <option value="ADMIN">Admin</option>
-                </select>
-              </div>
-              <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Department ID</label>
                 <input
                   type="number"
@@ -126,6 +113,19 @@ export default function LoginPage() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Section ID</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={form.sectionId}
+                  onChange={(e) => setForm({ ...form, sectionId: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+                />
+              </div>
+              <p className="col-span-2 text-[11px] text-slate-500">
+                Public registration creates a <strong>STUDENT</strong> account. Admin, HOD, and Faculty accounts are provisioned by administrators.
+              </p>
             </div>
           )}
 

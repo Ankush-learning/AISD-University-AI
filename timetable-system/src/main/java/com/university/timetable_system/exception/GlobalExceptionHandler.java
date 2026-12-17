@@ -25,6 +25,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), ex.getDetails());
     }
 
+    @ExceptionHandler(StaleApprovalException.class)
+    public ResponseEntity<Map<String, Object>> handleStaleApproval(StaleApprovalException ex) {
+        return build(HttpStatus.CONFLICT, ex.getMessage(), ex.getDetails());
+    }
+
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Map<String, Object>> handleBadCreds(BadCredentialsException ex) {
         return build(HttpStatus.UNAUTHORIZED, "Invalid email or password", null);

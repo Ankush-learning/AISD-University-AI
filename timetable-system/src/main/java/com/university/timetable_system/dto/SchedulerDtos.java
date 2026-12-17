@@ -86,6 +86,15 @@ public class SchedulerDtos {
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    public static class ExternalBookingPayload {
+        @JsonProperty("timetable_id") private Long timetableId;
+        @JsonProperty("timetable_name") private String timetableName;
+        @JsonProperty("faculty_id") private Long facultyId;
+        @JsonProperty("room_id") private Long roomId;
+        @JsonProperty("time_slot_id") private Long timeSlotId;
+    }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
     public static class ScheduleEngineRequest {
         @JsonProperty("department_id") private Long departmentId;
         @JsonProperty("semester_id") private Long semesterId;
@@ -97,6 +106,7 @@ public class SchedulerDtos {
         @JsonProperty("course_offerings") private List<CourseOfferingPayload> courseOfferings;
         @JsonProperty("elective_groups") private List<ElectiveGroupPayload> electiveGroups;
         private List<ConstraintPayload> constraints;
+        @JsonProperty("external_bookings") private List<ExternalBookingPayload> externalBookings;
     }
 
     @Data @Builder @NoArgsConstructor @AllArgsConstructor

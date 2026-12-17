@@ -24,6 +24,7 @@ frontend/dist/
 # Secrets & Local Overrides
 .env
 .env.*
+!**/.env.example
 **/application-local.yaml
 **/application-local.properties
 

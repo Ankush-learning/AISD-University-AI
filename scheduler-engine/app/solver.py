@@ -97,7 +97,12 @@ def compute_metrics(
         100.0 * occupied_slots_total / (max(1, active_rooms_used) * num_t_slots), 2
     ) if active_rooms_used > 0 else 0.0
 
-    total_fac_cap = max(1, sum(f.max_weekly_hours for f in request.faculty))
+    assigned_fac_ids = {o.faculty_id for o in request.course_offerings} | {e.faculty_id for e in entries}
+    scoped_faculty = [
+        f for f in request.faculty
+        if request.department_id == 0 or f.department_id == request.department_id or f.id in assigned_fac_ids
+    ]
+    total_fac_cap = max(1, sum(f.max_weekly_hours for f in scoped_faculty))
     fac_util = round(100.0 * occupied_slots_total / total_fac_cap, 2)
     pref_sat = round(100.0 * pref_satisfied / max(1, pref_evaluated), 2) if pref_evaluated > 0 else 100.0
     avg_seat_fill = round(100.0 * (sum(seat_ratios) / max(1, len(seat_ratios))), 2)
@@ -141,10 +146,40 @@ def solve_timetable(request: ScheduleRequest) -> ScheduleResponse:
         if o.elective_group_id is not None:
             offering_to_group[o.id] = o.elective_group_id
 
+    # External bookings from other PUBLISHED timetables in the same semester
+    ext_fac_busy: Dict[int, Set[int]] = defaultdict(set)
+    ext_fac_hours: Dict[int, int] = defaultdict(int)
+    ext_room_busy: Dict[int, Set[int]] = defaultdict(set)
+    for b in request.external_bookings:
+        ext_fac_busy[b.faculty_id].add(b.time_slot_id)
+        ext_fac_hours[b.faculty_id] += 1
+        ext_room_busy[b.room_id].add(b.time_slot_id)
+
     # Pre-solve feasibility check
     unscheduled: List[UnscheduledSession] = []
     valid_rooms_for_offering: Dict[int, List] = {}
     valid_windows_for_offering: Dict[int, Dict[int, List[int]]] = {}
+
+    # HARD CONSTRAINT 12 (pre-solve): Faculty total assigned weekly hours (incl. external published) <= max_weekly_hours
+    assigned_hours_by_faculty: Dict[int, int] = defaultdict(int)
+    offerings_by_faculty: Dict[int, List] = defaultdict(list)
+    for off in request.course_offerings:
+        assigned_hours_by_faculty[off.faculty_id] += off.sessions_per_week * off.duration_slots
+        offerings_by_faculty[off.faculty_id].append(off)
+    for fid, total_hrs in assigned_hours_by_faculty.items():
+        fac = faculty_by_id.get(fid)
+        ext_hrs = ext_fac_hours.get(fid, 0)
+        if fac and (total_hrs + ext_hrs) > fac.max_weekly_hours:
+            ext_note = f" plus {ext_hrs}h in other published timetables" if ext_hrs > 0 else ""
+            for off in offerings_by_faculty[fid]:
+                unscheduled.append(UnscheduledSession(
+                    course_offering_id=off.id,
+                    course_code=off.course_code,
+                    reason=(
+                        f"Faculty {fac.name} is assigned {total_hrs} weekly slot-hours{ext_note}, "
+                        f"exceeding max_weekly_hours ({fac.max_weekly_hours})."
+                    ),
+                ))
 
     for off in request.course_offerings:
         sec = sections_by_id.get(off.section_id)
@@ -187,18 +222,20 @@ def solve_timetable(request: ScheduleRequest) -> ScheduleResponse:
             continue
 
         windows = build_valid_start_windows(request.time_slots, off.duration_slots)
-        unavail = set(fac.unavailable_slot_ids)
+        unavail = set(fac.unavailable_slot_ids) | ext_fac_busy.get(fac.id, set())
         filtered_windows = {
             st_id: occ
             for st_id, occ in windows.items()
             if not any(sid in unavail for sid in occ)
+            and any(not (set(occ) & ext_room_busy.get(r.id, set())) for r in eligible_rooms)
         }
         if len(filtered_windows) < off.sessions_per_week:
             unscheduled.append(UnscheduledSession(
                 course_offering_id=off.id, course_code=off.course_code,
                 reason=(
                     f"Only {len(filtered_windows)} valid consecutive slot windows available "
-                    f"for faculty {fac.name}, but {off.sessions_per_week} sessions/week required."
+                    f"for faculty {fac.name} (considering unavailability and other published timetables), "
+                    f"but {off.sessions_per_week} sessions/week required."
                 ),
             ))
             continue
@@ -242,7 +279,10 @@ def solve_timetable(request: ScheduleRequest) -> ScheduleResponse:
 
         for st_id, occ_slots in windows.items():
             day = slots_by_id[st_id].day_of_week
+            occ_set = set(occ_slots)
             for room in rooms:
+                if occ_set & ext_room_busy.get(room.id, set()):
+                    continue
                 var = model.NewBoolVar(f"x_o{off.id}_s{st_id}_r{room.id}")
                 x[(off.id, st_id, room.id)] = var
                 off_vars.append(var)
@@ -301,6 +341,15 @@ def solve_timetable(request: ScheduleRequest) -> ScheduleResponse:
     for (_, _), vars_list in section_core_slot_vars.items():
         if len(vars_list) > 1:
             model.Add(sum(vars_list) <= 1)
+
+    # HARD CONSTRAINT 12: Faculty total weekly occupied slots (incl. external published) <= max_weekly_hours
+    faculty_total_slot_vars: Dict[int, List[cp_model.IntVar]] = defaultdict(list)
+    for (fid, _), vars_list in faculty_slot_vars.items():
+        faculty_total_slot_vars[fid].extend(vars_list)
+    for fid, all_f_vars in faculty_total_slot_vars.items():
+        fac = faculty_by_id.get(fid)
+        if fac and all_f_vars:
+            model.Add(sum(all_f_vars) + ext_fac_hours.get(fid, 0) <= fac.max_weekly_hours)
 
     # =========================================================================
     # SOFT CONSTRAINTS (Weighted Penalty Minimization)
@@ -444,7 +493,9 @@ def solve_timetable(request: ScheduleRequest) -> ScheduleResponse:
     solver.parameters.max_time_in_seconds = float(max(5, request.time_limit_seconds))
     solver.parameters.num_search_workers = 4
 
+    solve_start = time.perf_counter()
     status = solver.Solve(model)
+    solver_wall_time = round(solver.WallTime(), 3)
     status_name = solver.StatusName(status)
     elapsed = round(time.perf_counter() - start_time, 3)
 
@@ -452,9 +503,15 @@ def solve_timetable(request: ScheduleRequest) -> ScheduleResponse:
         return ScheduleResponse(
             solver_status=status_name,
             solve_time_seconds=elapsed,
+            faculty_preference_satisfaction_pct=0.0,
+            statistics={
+                "solver_wall_time_seconds": solver_wall_time,
+                "branches": float(solver.NumBranches()),
+                "conflicts": float(solver.NumConflicts()),
+            },
             warnings=[
                 f"CP-SAT solver finished with status {status_name}. "
-                "Consider relaxing faculty unavailability, adding rooms, or increasing time slots."
+                "Consider increasing time_limit_seconds, relaxing faculty unavailability, adding rooms, or increasing time slots."
             ],
         )
 
@@ -477,13 +534,25 @@ def solve_timetable(request: ScheduleRequest) -> ScheduleResponse:
     conflicts = validate_schedule(request, entries)
     metrics = compute_metrics(request, entries)
 
+    obj_val = float(solver.ObjectiveValue()) if penalties else 0.0
+    best_bound = float(solver.BestObjectiveBound()) if penalties else 0.0
+    if status == cp_model.OPTIMAL:
+        optimality_gap_pct = 0.0
+    elif obj_val > 0.0:
+        optimality_gap_pct = round(max(0.0, (obj_val - best_bound) / abs(obj_val)) * 100.0, 2)
+    else:
+        optimality_gap_pct = 0.0
+
     warnings = []
     if status == cp_model.FEASIBLE:
-        warnings.append("Time limit reached before proving global optimality; returned best feasible schedule.")
+        warnings.append(
+            f"Time limit ({request.time_limit_seconds}s) reached before proving global optimality; "
+            f"best objective={obj_val:.1f}, lower bound={best_bound:.1f} (gap={optimality_gap_pct:.2f}%)."
+        )
 
     return ScheduleResponse(
         solver_status=status_name,
-        objective_score=float(solver.ObjectiveValue()) if penalties else 0.0,
+        objective_score=obj_val,
         solve_time_seconds=elapsed,
         conflict_count=len(conflicts),
         conflicts=conflicts,
@@ -499,6 +568,10 @@ def solve_timetable(request: ScheduleRequest) -> ScheduleResponse:
             "total_occupied_slots": metrics["total_occupied_slots"],
             "active_rooms_used": metrics["active_rooms_used"],
             "avg_seat_fill_pct": metrics["avg_seat_fill_pct"],
+            "solver_wall_time_seconds": solver_wall_time,
+            "best_objective_bound": best_bound,
+            "optimality_gap_pct": optimality_gap_pct,
             "branches": float(solver.NumBranches()),
+            "conflicts": float(solver.NumConflicts()),
         },
     )

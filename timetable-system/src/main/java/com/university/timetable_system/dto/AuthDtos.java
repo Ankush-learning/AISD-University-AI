@@ -23,8 +23,7 @@ public class AuthDtos {
         private String password;
         @NotBlank
         private String fullName;
-        @NotBlank
-        private String role; // ADMIN, HOD, FACULTY, STUDENT
+        private String role; // Public registration only allows STUDENT (or omitted)
         private Long departmentId;
         private Long sectionId;
     }

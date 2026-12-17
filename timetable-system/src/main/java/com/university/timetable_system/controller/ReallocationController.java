@@ -29,8 +29,11 @@ public class ReallocationController {
     // --- Dynamic Reallocation (< 10s SLA) ---
     @PostMapping("/timetables/{id}/reallocate/recommend")
     @PreAuthorize("hasAnyRole('ADMIN', 'HOD')")
-    public Map<String, Object> recommend(@PathVariable Long id, @Valid @RequestBody ReallocateTriggerRequest req) {
-        return reallocationService.recommend(id, req);
+    public Map<String, Object> recommend(
+            @PathVariable Long id,
+            @Valid @RequestBody ReallocateTriggerRequest req,
+            Authentication auth) {
+        return reallocationService.recommend(id, req, auth.getName());
     }
 
     @PostMapping("/timetables/{id}/reallocate/apply")

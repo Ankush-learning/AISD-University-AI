@@ -30,14 +30,30 @@ public class AgentAuditLog {
     @Column(name = "timetable_id")
     private Long timetableId;
 
+    @Column(name = "department_id")
+    private Long departmentId;
+
+    @Column(name = "execution_mode", nullable = false, length = 30)
+    @Builder.Default
+    private String executionMode = "fallback_keyword";
+
     @Column(nullable = false, length = 40)
     private String status;
+
+    @Column(name = "clarification_question", columnDefinition = "TEXT")
+    private String clarificationQuestion;
+
+    @Column(name = "clarification_options", columnDefinition = "TEXT")
+    private String clarificationOptions;
 
     @Column(name = "proposed_action_type", length = 40)
     private String proposedActionType;
 
     @Column(name = "proposed_action_payload", columnDefinition = "TEXT")
     private String proposedActionPayload;
+
+    @Column(name = "proposed_entries_json", columnDefinition = "TEXT")
+    private String proposedEntriesJson;
 
     @Column(name = "impact_summary", columnDefinition = "TEXT")
     private String impactSummary;

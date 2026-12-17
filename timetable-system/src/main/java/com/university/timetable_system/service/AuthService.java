@@ -6,6 +6,7 @@ import com.university.timetable_system.exception.ResourceNotFoundException;
 import com.university.timetable_system.repository.*;
 import com.university.timetable_system.security.JwtService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,11 +28,15 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest req) {
+        if (req.getRole() != null && !req.getRole().isBlank() && !"STUDENT".equalsIgnoreCase(req.getRole().trim())) {
+            throw new AccessDeniedException(
+                    "Public registration is restricted to STUDENT accounts only. Privileged accounts must be created by an administrator.");
+        }
         if (userRepository.existsByEmail(req.getEmail())) {
             throw new IllegalArgumentException("Email is already registered: " + req.getEmail());
         }
-        Role role = roleRepository.findByName(req.getRole().toUpperCase())
-                .orElseThrow(() -> new ResourceNotFoundException("Invalid role: " + req.getRole()));
+        Role role = roleRepository.findByName("STUDENT")
+                .orElseThrow(() -> new ResourceNotFoundException("STUDENT role not configured"));
 
         Department dept = req.getDepartmentId() != null
                 ? departmentRepository.findById(req.getDepartmentId()).orElse(null)
@@ -50,19 +55,6 @@ public class AuthService {
                 .isActive(true)
                 .build());
 
-        Long facultyId = null;
-        if ("FACULTY".equals(role.getName()) && dept != null) {
-            Faculty fac = facultyRepository.save(Faculty.builder()
-                    .user(user)
-                    .department(dept)
-                    .employeeCode("FAC-" + user.getId())
-                    .designation("Assistant Professor")
-                    .maxWeeklyHours(18)
-                    .maxConsecutiveHours(3)
-                    .build());
-            facultyId = fac.getId();
-        }
-
         String token = jwtService.generateToken(user.getEmail(), role.getName(), user.getId());
         return AuthResponse.builder()
                 .token(token)
@@ -72,7 +64,7 @@ public class AuthService {
                 .role(role.getName())
                 .departmentId(dept != null ? dept.getId() : null)
                 .sectionId(section != null ? section.getId() : null)
-                .facultyId(facultyId)
+                .facultyId(null)
                 .build();
     }
 
